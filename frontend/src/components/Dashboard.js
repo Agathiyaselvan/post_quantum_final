@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import styled from 'styled-components';
 import { motion } from 'framer-motion';
 import { toast } from 'react-toastify';
+import apiService from '../services/api';
 
 const DashboardContainer = styled.div`
   min-height: 100vh;
@@ -172,18 +173,26 @@ const Dashboard = ({ user, onLogout }) => {
   const handleAccessData = async () => {
     setIsLoading(true);
     try {
-      // Simulate API call
-      await new Promise(resolve => setTimeout(resolve, 1000));
+      if (!user?.username) {
+        toast.error('User information not available');
+        setIsLoading(false);
+        return;
+      }
+
+      const data = await apiService.getDashboardData(user.username);
       
-      const mockData = {
-        user: user?.username || 'Bruce Wayne',
-        rsaPublicKey: '308201a2300d06092a86................a5b46a96fb0203010001',
-        dilithiumPublicKey: '308207b4300d060b2b06................1415b92b75bff1707472'
-      };
+      setProtectedData({
+        user: data.displayName || data.user,
+        rsaPublicKey: data.rsaPublicKey || 'No RSA key available',
+        dilithiumPublicKey: data.dilithiumPublicKey || 'No Dilithium key available',
+        cryptoType: data.cryptoType || 'RSA + Dilithium-3',
+        keySize: data.keySize || '3072 | 4000(private key)',
+        nistLevel: data.nistLevel || 'Level 3'
+      });
       
-      setProtectedData(mockData);
       toast.success('Protected data loaded successfully');
     } catch (error) {
+      console.error('Failed to load dashboard data:', error);
       toast.error('Failed to load protected data');
     } finally {
       setIsLoading(false);
@@ -258,17 +267,17 @@ const Dashboard = ({ user, onLogout }) => {
           <CardContent>
             <SecurityDetail>
               <SecurityLabel>Hybrid Keys:</SecurityLabel>
-              <SecurityValue>RSA + Dilithium-3</SecurityValue>
+              <SecurityValue>{protectedData?.cryptoType || 'RSA + Dilithium-3'}</SecurityValue>
             </SecurityDetail>
             
             <SecurityDetail>
               <SecurityLabel>Key Size:</SecurityLabel>
-              <SecurityValue>3072 | 4000(private key)</SecurityValue>
+              <SecurityValue>{protectedData?.keySize || '3072 | 4000(private key)'}</SecurityValue>
             </SecurityDetail>
             
             <SecurityDetail>
               <SecurityLabel>Claimed NIST Level Quantum Security:</SecurityLabel>
-              <SecurityValue>Level 3</SecurityValue>
+              <SecurityValue>{protectedData?.nistLevel || 'Level 3'}</SecurityValue>
             </SecurityDetail>
             
             <SecurityDetail>

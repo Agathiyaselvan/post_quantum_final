@@ -235,4 +235,50 @@ public class Fido2Service {
         // This is a simplified implementation
         return signature != null && !signature.isEmpty();
     }
+
+    /**
+     * Get user dashboard data including credentials
+     */
+    public DashboardDataResponse getUserDashboardData(String username) {
+        Optional<User> userOpt = userService.findByUsername(username);
+        if (userOpt.isEmpty()) {
+            throw new IllegalArgumentException("User not found");
+        }
+
+        User user = userOpt.get();
+        List<Credential> credentials = credentialRepository.findByUserAndIsActiveTrue(user);
+        
+        if (credentials.isEmpty()) {
+            throw new IllegalArgumentException("No active credentials found for user");
+        }
+
+        // Get the most recently used credential (or first one)
+        Credential credential = credentials.stream()
+            .filter(c -> c.getLastUsed() != null)
+            .max((c1, c2) -> c1.getLastUsed().compareTo(c2.getLastUsed()))
+            .orElse(credentials.get(0));
+
+        // Format crypto type for display
+        String cryptoTypeDisplay = formatCryptoType(credential.getCryptoType());
+
+        return new DashboardDataResponse(
+            user.getUsername(),
+            user.getDisplayName(),
+            credential.getPublicKey(),
+            credential.getPqPublicKey(),
+            cryptoTypeDisplay
+        );
+    }
+
+    private String formatCryptoType(Credential.CryptoType cryptoType) {
+        switch (cryptoType) {
+            case HYBRID:
+                return "RSA + Dilithium-3";
+            case POST_QUANTUM:
+                return "Dilithium-3";
+            case CLASSICAL:
+            default:
+                return "RSA";
+        }
+    }
 }

@@ -59,6 +59,13 @@ class ApiService {
   async healthCheck() {
     return this.request('/auth/health');
   }
+
+  // Dashboard endpoint
+  async getDashboardData(username) {
+    return this.request(`/auth/dashboard/${username}`, {
+      method: 'GET',
+    });
+  }
 }
 
 export default new ApiService();

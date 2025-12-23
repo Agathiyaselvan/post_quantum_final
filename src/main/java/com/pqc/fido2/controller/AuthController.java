@@ -2,13 +2,17 @@ package com.pqc.fido2.controller;
 
 import com.pqc.fido2.dto.*;
 import com.pqc.fido2.service.Fido2Service;
+import jakarta.validation.Valid;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
+import org.springframework.validation.BindingResult;
+import org.springframework.validation.FieldError;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.Map;
+import java.util.stream.Collectors;
 
 @RestController
 @RequestMapping("/auth")
@@ -21,15 +25,27 @@ public class AuthController {
     private static final Logger log = LoggerFactory.getLogger("server.controller.AuthController");
 
     @PostMapping("/register/begin")
-    public ResponseEntity<RegistrationResponse> startRegistration(@RequestBody RegistrationRequest request) {
+    public ResponseEntity<?> startRegistration(@Valid @RequestBody RegistrationRequest request, BindingResult bindingResult) {
         try {
-            log.info("START REGISTRATION - Initiating registration for user: {}", request.getUsername());
+            // Validate request
+            if (bindingResult.hasErrors()) {
+                String errors = bindingResult.getFieldErrors().stream()
+                    .map(FieldError::getDefaultMessage)
+                    .collect(Collectors.joining(", "));
+                log.error("[REGISTRATION ERROR] - Validation failed: {}", errors);
+                return ResponseEntity.badRequest().body(Map.of("status", "error", "message", errors));
+            }
+
+            log.info("[START REGISTRATION] - Initiating registration for user: {}", request.getUsername());
             RegistrationResponse response = fido2Service.initiateRegistration(request);
             log.info("[REGISTRATION CHALLENGE GENERATED] - User: {} , Challenge: {}", request.getUsername(), response.getChallenge());
             return ResponseEntity.ok(response);
+        } catch (IllegalArgumentException e) {
+            log.error("[REGISTRATION ERROR] - {}", e.getMessage());
+            return ResponseEntity.badRequest().body(Map.of("status", "error", "message", e.getMessage()));
         } catch (Exception e) {
             log.error("[REGISTRATION ERROR] - {}", e.getMessage(), e);
-            return ResponseEntity.badRequest().build();
+            return ResponseEntity.badRequest().body(Map.of("status", "error", "message", "Registration failed"));
         }
     }
 
@@ -122,5 +138,19 @@ public class AuthController {
     @GetMapping("/health")
     public ResponseEntity<Map<String, String>> health() {
         return ResponseEntity.ok(Map.of("status", "healthy", "service", "Post-Quantum FIDO2"));
+    }
+
+    @GetMapping("/dashboard/{username}")
+    public ResponseEntity<?> getDashboardData(@PathVariable String username) {
+        try {
+            DashboardDataResponse response = fido2Service.getUserDashboardData(username);
+            return ResponseEntity.ok(response);
+        } catch (IllegalArgumentException e) {
+            log.error("[DASHBOARD ERROR] - {}", e.getMessage());
+            return ResponseEntity.badRequest().body(Map.of("status", "error", "message", e.getMessage()));
+        } catch (Exception e) {
+            log.error("[DASHBOARD ERROR] - {}", e.getMessage(), e);
+            return ResponseEntity.badRequest().body(Map.of("status", "error", "message", "Failed to fetch dashboard data"));
+        }
     }
 }
